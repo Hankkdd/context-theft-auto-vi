@@ -1,0 +1,48 @@
+version: "2"
+
+linters:
+  default: none
+  enable: [govet, errcheck, ineffassign, staticcheck, unused, depguard]
+
+  settings:
+    staticcheck:
+      checks: ["SA*"]
+    depguard:
+      rules:
+        # docs/spec.md 第 2 節：依賴只能往下。
+        project-is-the-bottom:
+          files: ["**/internal/project/*.go"]
+          deny:
+            - pkg: cta
+              desc: project 是最底層，不能引用其他套件。
+        check-knows-no-docker:
+          files: ["**/internal/check/*.go"]
+          deny:
+            - pkg: cta/internal/box
+              desc: check 只拿到一個執行指令的函式，換掉隔離方式時才不用改它。
+
+        model-only-knows-quota:
+          files: ["**/internal/model/*.go"]
+          list-mode: strict
+          allow: [$gostd, cta/internal/quota, go.yaml.in/yaml/v3]
+        quota-stands-alone:
+          files: ["**/internal/quota/*.go"]
+          deny:
+            - pkg: cta
+              desc: quota 只讀本機額度，挑選規則由 model 處理。
+        github-only-in-cmd:
+          files: ["**/internal/**/*.go", "!**/internal/github/*.go"]
+          deny:
+            - pkg: cta/internal/github
+              desc: 只有 cmd/cta 認得 GitHub，換掉回報的地方時別的套件不用改。
+        github-stands-alone:
+          files: ["**/internal/github/*.go"]
+          deny:
+            - pkg: cta
+              desc: github 只管送出狀態，內容由 cmd/cta 傳進來。
+
+  exclusions:
+    rules:
+      # 讀完之後的 Close、印到畫面失敗，都沒有別的事可做。
+      - linters: [errcheck]
+        text: "Error return value of `(.*\\.Close|fmt\\.Fprint\\w*)` is not checked"
