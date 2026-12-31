@@ -40,11 +40,33 @@ func TestLoadRejects(t *testing.T) {
 		"重複":           ok + "steps: [{name: 甲, run: a}, {name: 甲, run: b}]",
 		"第 3 行":        ok + "steps: [{name: 甲, run: a, forbid: '('}]",
 		"只能用小寫":        "name: ../x\nimage: alpine\nsteps: [{name: 甲, run: a}]",
+		"warn":         ok + "steps: [{name: 甲, run: a, warn: x}]",
+		"相對路徑":         ok + "steps: [{name: 甲, run: a, baseline: ../x}]",
 		"ready":        ok + "services: [{name: db, image: x}]\nsteps: [{name: 甲, run: a}]",
 	} {
 		if _, err := load(t, text); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("該報 %q，實得 %v", want, err)
 		}
+	}
+}
+
+func TestLoadBaselines(t *testing.T) {
+	c, err := load(t, "name: demo\nimage: alpine\nsteps:\n  - {name: 甲, run: 'true', baseline: base}\n  - {name: 乙, run: 'true'}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := c.LoadBaselines(root); err == nil || !strings.Contains(err.Error(), "基準檔讀不到") {
+		t.Fatalf("沒有基準檔要報錯，實得 %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "base"), []byte("# 註解\n\n  甲 (1 > 0)\r\n乙\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.LoadBaselines(root); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(c.Steps[0].Accepted, "|"); got != "甲 (1 > 0)|乙" || c.Steps[1].Accepted != nil {
+		t.Errorf("基準內容不對：%q、%v", got, c.Steps[1].Accepted)
 	}
 }
 

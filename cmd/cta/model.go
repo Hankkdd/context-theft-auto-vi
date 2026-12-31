@@ -51,20 +51,7 @@ func runModel(args []string, out, errOut io.Writer, now time.Time) (int, error) 
 	}
 	if !found {
 		fmt.Fprintf(out, "工作類型：%s\n", jobs)
-		for _, account := range cfg.Accounts {
-			status := statuses[account.ID]
-			fmt.Fprintf(out, "%s：%s", account.ID, status.Class)
-			if len(status.Windows) == 0 {
-				fmt.Fprint(out, "，額度未知")
-			}
-			for _, w := range status.Windows {
-				fmt.Fprintf(out, "，%s", windowText(now, w))
-			}
-			if !status.Recovery.IsZero() {
-				fmt.Fprintf(out, "，%s", blockedText(now, status))
-			}
-			fmt.Fprintln(out)
-		}
+		printQuotas(out, now, cfg.Accounts, statuses)
 		return 0, nil
 	}
 
@@ -163,5 +150,22 @@ func otherReason(now time.Time, best, other model.Choice) string {
 		return fmt.Sprintf("額度餘裕較少（%+.1f 個百分點）", other.Status.Margin)
 	default:
 		return "設定檔順序較後"
+	}
+}
+
+func printQuotas(out io.Writer, now time.Time, accounts []model.Account, statuses map[string]model.Status) {
+	for _, account := range accounts {
+		status := statuses[account.ID]
+		fmt.Fprintf(out, "%s：%s", account.ID, status.Class)
+		if len(status.Windows) == 0 {
+			fmt.Fprint(out, "，額度未知")
+		}
+		for _, w := range status.Windows {
+			fmt.Fprintf(out, "，%s", windowText(now, w))
+		}
+		if !status.Recovery.IsZero() {
+			fmt.Fprintf(out, "，%s", blockedText(now, status))
+		}
+		fmt.Fprintln(out)
 	}
 }

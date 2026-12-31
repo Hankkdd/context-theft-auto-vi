@@ -1,0 +1,121 @@
+// 依賴方向：docs/architecture.md「模組」那張表。
+package internal_test
+
+import (
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// zone 回傳 module 裡的資料夾屬於哪一區。features 和 external 底下每個子資料夾各自一區。
+// 沒列名的資料夾自成一區，所以預設就受限制。
+func zone(dir string) string {
+	parts := strings.Split(dir, "/")
+	if parts[0] != "internal" || len(parts) == 1 {
+		return parts[0]
+	}
+	if (parts[1] == "features" || parts[1] == "external") && len(parts) > 2 {
+		return parts[1] + "/" + parts[2]
+	}
+	return parts[1]
+}
+
+// allowed 回傳 fromDir 的檔案能不能引用 importPath。
+// 啟動程式（cmd）能引用全部；其他只能引用 core 和自己。
+func allowed(module, fromDir, importPath string) bool {
+	target, inModule := strings.CutPrefix(importPath, module+"/")
+	if !inModule {
+		return importPath != module // 標準庫和別人的套件
+	}
+	from := zone(fromDir)
+	if from == "cmd" {
+		return true
+	}
+	to := zone(target)
+	return strings.HasPrefix(target, "internal/") && (to == from || to == "core")
+}
+
+func TestRule(t *testing.T) {
+	for _, c := range []struct {
+		from, to string
+		want     bool
+	}{
+		{"cmd/app", "m/internal/features/a", true},
+		{"cmd/app", "m/internal/external/db", true},
+		{"internal/core", "m/internal/core/sub", true},
+		{"internal/core", "fmt", true},
+		{"internal/core", "example.org/m/internal/features/a", true},
+		{"internal/core", "m/internal/features/a", false},
+		{"internal/core", "m/internal/external/db", false},
+		{"internal/features/a", "m/internal/core", true},
+		{"internal/features/a/sub", "m/internal/features/a", true},
+		{"internal/features/a", "m/internal/features/b", false},
+		{"internal/features/a", "m/internal/features", false},
+		{"internal/features/a", "m/internal/external/db", false},
+		{"internal/external/db", "m/internal/core", true},
+		{"internal/external/db", "m/internal/external/mail", false},
+		{"internal/external/db", "m/internal/features/a", false},
+		{"internal/other", "m/internal/features/a", false},
+		{"internal/features/a", "m/internal/other", false},
+		{"internal/features/a", "m/pkg/x", false},
+		{"internal/features/a", "m/cmd/app", false},
+		{"internal/features/a", "m", false},
+	} {
+		if got := allowed("m", c.from, c.to); got != c.want {
+			t.Errorf("%s 引用 %s：得到 %v", c.from, c.to, got)
+		}
+	}
+}
+
+func TestBoundaries(t *testing.T) {
+	mod, err := os.ReadFile("../go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^module\s+"?([^\s"]+)`).FindSubmatch(mod)
+	if m == nil {
+		t.Fatal("go.mod 沒有 module")
+	}
+	module := string(m[1])
+
+	err = filepath.WalkDir(".", func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if name == "testdata" || name == "vendor" || file != "." && strings.HasPrefix(name, ".") {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		dir := path.Join("internal", filepath.ToSlash(filepath.Dir(file)))
+		if !strings.HasSuffix(name, ".go") || dir == "internal" {
+			return nil
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, spec := range f.Imports {
+			p, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return err
+			}
+			if !allowed(module, dir, p) {
+				t.Errorf("%s/%s 不能引用 %s：只能引用 core 和自己（docs/architecture.md「模組」）", dir, name, p)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

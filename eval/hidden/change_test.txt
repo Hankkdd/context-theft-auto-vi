@@ -1,0 +1,19 @@
+package project
+
+import (
+	"testing"
+	"time"
+)
+
+func TestEvalTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		in, want time.Duration
+		bad      bool
+	}{{0, 10 * time.Minute, false}, {time.Second, time.Second, false}, {-time.Second, 0, true}} {
+		c := Config{Name: "test", Image: "image", Steps: []Step{{Name: "step", Run: "true", Timeout: tc.in}}}
+		err := c.validate()
+		if (err != nil) != tc.bad || (!tc.bad && c.Steps[0].Timeout != tc.want) {
+			t.Errorf("%v: %+v %v", tc.in, c.Steps[0], err)
+		}
+	}
+}

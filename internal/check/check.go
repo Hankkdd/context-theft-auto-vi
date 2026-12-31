@@ -31,18 +31,29 @@ func Run(ctx context.Context, steps []project.Step, run Runner, w io.Writer, log
 			start := time.Now()
 			var out bytes.Buffer
 			problem := runOne(ctx, s, run, &out)
+			var fresh, stale []string
+			if problem == "" && s.Baseline != "" {
+				if fresh, stale = compare(s.Accepted, out.String()); len(fresh) > 0 {
+					problem = fmt.Sprintf("%d 個基準以外的問題", len(fresh))
+				}
+			}
 			took := time.Since(start).Round(100 * time.Millisecond)
 
 			mu.Lock()
 			defer mu.Unlock()
 			if problem == "" {
 				fmt.Fprintf(w, "✓ %s（%s）\n", s.Name, took)
+				printStale(w, s.Baseline, stale)
 				return
 			}
 			failed++
 			fmt.Fprintf(w, "✗ %s（%s）：%s\n", s.Name, took, problem)
-			for _, line := range excerpt(s, out.String()) {
-				fmt.Fprintf(w, "    %s\n", line)
+			if len(fresh) > 0 {
+				printFresh(w, s.Baseline, fresh)
+			} else {
+				for _, line := range excerpt(s, out.String()) {
+					fmt.Fprintf(w, "    %s\n", line)
+				}
 			}
 			log := filepath.Join(logDir, fmt.Sprintf("%d.log", i+1))
 			if err := os.WriteFile(log, out.Bytes(), 0o600); err != nil {
@@ -74,6 +85,27 @@ func runOne(ctx context.Context, s project.Step, run Runner, out *bytes.Buffer) 
 		}
 	}
 	return ""
+}
+
+// printFresh 不截斷：舊專案第一次套用時，要靠這裡印的行建基準。
+func printFresh(w io.Writer, baseline string, fresh []string) {
+	for _, line := range fresh {
+		fmt.Fprintf(w, "    %s\n", line)
+	}
+	fmt.Fprintf(w, "    先修掉。確定要留，才把上面的問題原樣貼進 %s，並在 PR 說明原因。\n", baseline)
+}
+
+func printStale(w io.Writer, baseline string, stale []string) {
+	if len(stale) == 0 {
+		return
+	}
+	fmt.Fprintf(w, "    %s 有 %d 行已經對不到問題，請刪掉：\n", baseline, len(stale))
+	for _, line := range stale[:min(len(stale), maxLines)] {
+		fmt.Fprintf(w, "      %s\n", line)
+	}
+	if len(stale) > maxLines {
+		fmt.Fprintf(w, "      另有 %d 行\n", len(stale)-maxLines)
+	}
 }
 
 func excerpt(s project.Step, out string) []string {

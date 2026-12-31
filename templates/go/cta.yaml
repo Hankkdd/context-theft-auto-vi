@@ -1,0 +1,22 @@
+# 專案的全部檢查：`cta check`。
+name: {{name}}
+image: golang:1.26
+env:
+  GOPATH: /cache/go
+setup: go mod download && go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+steps:
+  - name: 格式
+    run: files=$(gofmt -l .); echo "$files"; test -z "$files"
+  - name: go vet
+    run: go vet ./...
+  - name: golangci-lint
+    run: /cache/go/bin/golangci-lint run
+  - name: 編譯
+    run: go build -o /dev/null ./cmd/{{name}}
+  - name: 測試
+    run: go test -race -count=1 -v ./...
+    forbid: '^\s*--- SKIP'
+    show: '--- FAIL|_test\.go:\d+:|^FAIL|^panic:'
+  - name: 技術債
+    run: sh scripts/debt.sh
+    baseline: scripts/debt.baseline

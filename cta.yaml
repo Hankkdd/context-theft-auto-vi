@@ -10,10 +10,13 @@ steps:
   - name: go vet
     run: go vet ./... && go vet -tags docker ./...
   - name: golangci-lint
-    run: /cache/go/bin/golangci-lint run --build-tags docker
+    run: /cache/go/bin/golangci-lint run
   - name: 編譯
     run: go build -o /dev/null ./cmd/cta
   - name: 測試
     run: go test -race -count=1 -v ./...
     forbid: '^\s*--- SKIP'
     show: '--- FAIL|_test\.go:\d+:|^FAIL|^panic:'
+  - name: 技術債
+    run: sh scripts/debt.sh
+    baseline: scripts/debt.baseline

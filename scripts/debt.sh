@@ -1,0 +1,1 @@
+../templates/go/scripts/debt.sh

@@ -1,0 +1,5 @@
+
+1. 填 docs/architecture.md 和 AGENTS.md 的「這是什麼」，給人核准。
+2. cta check
+3. 全過了才寫功能。
+上面「已有，沒動」的檔案，範本的內容要自己併進去。

@@ -47,6 +47,9 @@ type Step struct {
 	Forbid  Regexp        `yaml:"forbid"` // 輸出有符合的行就算失敗，例如被跳過的測試
 	Show    Regexp        `yaml:"show"`   // 失敗時只印符合的行；沒設就印最後幾行
 	Timeout time.Duration `yaml:"timeout"`
+	// Baseline 是相對於專案根目錄的檔案。設了之後輸出的每一行是一個問題，不在檔案裡的算失敗。
+	Baseline string   `yaml:"baseline"`
+	Accepted []string `yaml:"-"` // Baseline 的內容，由 LoadBaselines 填
 }
 
 // Regexp 讓設定檔寫錯的規則在讀取時就報錯。
@@ -111,6 +114,9 @@ func (c *Config) validate() error {
 		if s.Timeout == 0 {
 			s.Timeout = defaultTimeout
 		}
+		if s.Baseline != "" && !filepath.IsLocal(s.Baseline) {
+			bad("檢查 %q 的 baseline 要是專案裡的相對路徑", s.Name)
+		}
 	}
 	for _, s := range c.Services {
 		if !safeName.MatchString(s.Name) || s.Image == "" || s.Ready == "" {
@@ -118,6 +124,28 @@ func (c *Config) validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// LoadBaselines 讀各項檢查的基準檔。和 Load 分開：試跑指令時不需要基準檔，
+// 第一次產生基準也要靠試跑。
+func (c *Config) LoadBaselines(root string) error {
+	for i := range c.Steps {
+		s := &c.Steps[i]
+		if s.Baseline == "" {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(root, s.Baseline))
+		if err != nil {
+			return fmt.Errorf("檢查 %q 的基準檔讀不到（沒有要接受的問題也要建一個空檔）: %w", s.Name, err)
+		}
+		s.Accepted = nil
+		for line := range strings.Lines(string(b)) {
+			if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+				s.Accepted = append(s.Accepted, line)
+			}
+		}
+	}
+	return nil
 }
 
 // Root 找出 dir 所在專案的根目錄。

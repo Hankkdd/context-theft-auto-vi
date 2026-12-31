@@ -1,0 +1,38 @@
+package check
+
+import (
+	"bytes"
+	"context"
+	"cta/internal/project"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestEvalForbid(t *testing.T) {
+	for _, tc := range []struct {
+		out, pattern string
+		err          error
+		fail         int
+		want         string
+	}{
+		{"skip\nok\nskip\n", "skip", nil, 1, "2 行"},
+		{"ok\n", "skip", nil, 0, ""},
+		{"skip\n", "", nil, 0, ""},
+		{"skip\n", "skip", errors.New("runner failed"), 1, "runner failed"},
+	} {
+		s := project.Step{Name: "test", Run: "x", Timeout: time.Minute}
+		if tc.pattern != "" {
+			s.Forbid.Regexp = regexp.MustCompile(tc.pattern)
+		}
+		var out bytes.Buffer
+		got := Run(context.Background(), []project.Step{s}, func(_ context.Context, w io.Writer, _ string) error { fmt.Fprint(w, tc.out); return tc.err }, &out, t.TempDir())
+		if got != tc.fail || !strings.Contains(out.String(), tc.want) {
+			t.Errorf("got %d %q", got, out.String())
+		}
+	}
+}
