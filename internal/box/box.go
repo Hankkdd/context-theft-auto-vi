@@ -34,6 +34,7 @@ type Box struct {
 	Tree string // 複本在任何指令動它之前的 git tree 雜湊
 
 	cfg     *project.Config
+	cpus    string // 容器能用哪些核心，空的不限制
 	src     string // 專案檔案的複本
 	cache   string // 跨次保留，放下載的套件和編譯快取
 	prefix  string
@@ -42,9 +43,9 @@ type Box struct {
 	started []string
 }
 
-// Open 複製檔案、跑 setup、把服務開好。
-func Open(ctx context.Context, cfg *project.Config, root string) (*Box, error) {
-	removeOrphans(ctx)
+// Open 複製檔案、跑 setup、把服務開好。cpus 是全部容器能用的核心，空的不限制。
+func Open(ctx context.Context, cfg *project.Config, root, cpus string) (*Box, error) {
+	RemoveOrphans(ctx)
 	userCache, err := os.UserCacheDir()
 	if err != nil {
 		return nil, err
@@ -54,7 +55,7 @@ func Open(ctx context.Context, cfg *project.Config, root string) (*Box, error) {
 		return nil, err
 	}
 	b := &Box{
-		cfg: cfg, src: src, network: "none",
+		cfg: cfg, cpus: cpus, src: src, network: "none",
 		cache:  filepath.Join(userCache, "cta", cfg.Name),
 		prefix: "cta-" + strings.TrimPrefix(filepath.Base(src), "cta-src-"),
 	}
@@ -150,11 +151,14 @@ func (b *Box) run(ctx context.Context, network string, in io.Reader, out io.Writ
 	return err
 }
 
-func (*Box) common(name, network string, env map[string]string) []string {
+func (b *Box) common(name, network string, env map[string]string) []string {
 	args := []string{
 		"--rm", "--name", name, "--network", network,
 		"--label", pidLabel + "=" + strconv.Itoa(os.Getpid()),
 		"--label", ownerLabel + "=" + strconv.Itoa(os.Getuid()),
+	}
+	if b.cpus != "" {
+		args = append(args, "--cpuset-cpus", b.cpus)
 	}
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		args = append(args, "--env", k+"="+env[k])
@@ -178,8 +182,8 @@ func remove(name string) error {
 	return docker(ctx, "rm", "--force", "--volumes", name)
 }
 
-// removeOrphans 刪掉上次被強制結束而留下的容器。只碰自己開的、行程已經不在的。
-func removeOrphans(ctx context.Context) {
+// RemoveOrphans 刪掉上次被強制結束而留下的容器。只碰自己開的、行程已經不在的。
+func RemoveOrphans(ctx context.Context) {
 	out, err := exec.CommandContext(ctx, "docker", "ps", "--all",
 		"--filter", "label="+ownerLabel+"="+strconv.Itoa(os.Getuid()),
 		"--format", `{{.Names}} {{.Label "`+pidLabel+`"}}`).Output()

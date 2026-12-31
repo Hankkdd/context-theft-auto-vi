@@ -1,6 +1,6 @@
 # Context Theft Auto VI 規格（草稿）
 
-`cta check`、`run`、`report`、`model`、`init`、`feedback` 已提供。[沙箱](sandbox-spec.md)延後，之後當成一個模組。
+`cta check`、`run`、`queue`、`limit`、`report`、`model`、`init`、`feedback` 已提供。[沙箱](sandbox-spec.md)延後，之後當成一個模組。
 
 ## 1. 要解決什麼
 
@@ -93,6 +93,7 @@
 |---|---|
 | `cta check` | 在隔離環境同時跑專案設定的檢查。人和 agent 跑同一個 |
 | `cta run` | 在同樣的環境試跑一個指令 |
+| `cta queue`、`cta limit` | 主機上的重工作和 `check` 排同一個隊伍；只限制核心、不排隊 |
 | `cta report` | 把 HEAD 那份內容的檢查結果設成 GitHub commit status |
 | `cta model [工作類型]` | 用個人設定和本機額度資料選派工帳號、模型和強度。省略工作類型時列出目前額度 |
 | `cta init <範本>` | 把範本套到新專案或舊專案，已有的檔案不動。舊專案的既有技術債先記下，不一次擋下 |

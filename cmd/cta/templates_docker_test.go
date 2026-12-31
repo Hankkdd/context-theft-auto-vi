@@ -38,9 +38,11 @@ func TestTemplatesPassAndBlock(t *testing.T) {
 			if err := os.Mkdir(root, 0o755); err != nil {
 				t.Fatal(err)
 			}
+			state := t.TempDir()
 			run := func(name string, args ...string) (string, error) {
 				cmd := exec.Command(name, args...)
 				cmd.Dir = root
+				cmd.Env = append(os.Environ(), "XDG_STATE_HOME="+state, "CTA_JOB=") // 不排進這台主機正在用的隊伍
 				out, err := cmd.CombinedOutput()
 				return string(out), err
 			}

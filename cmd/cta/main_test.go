@@ -22,6 +22,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, root: t.TempDir(), bin: t.TempDir()}
 	f.ghArgs = filepath.Join(t.TempDir(), "gh-args")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	isolateQueue(t)
 	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	for _, who := range []string{"AUTHOR", "COMMITTER"} {
