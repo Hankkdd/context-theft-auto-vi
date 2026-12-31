@@ -25,12 +25,15 @@ import (
 const usage = `用法：
   cta check             跑專案的全部檢查
   cta run -- <指令...>  在同樣的隔離環境裡試跑一個指令
+  cta queue [-share] -- <指令...>  和 check 排同一個隊伍，輪到才在主機上跑；-share 可以兩件一起跑
+  cta limit -- <指令...>  不排隊，直接在主機上跑，只限制能用的核心
   cta report            把 HEAD 的檢查結果貼到 GitHub 的 commit 上
   cta model [-config 檔案] [工作類型]  選派工帳號、模型和強度，或列出本機額度
   cta init <範本>       把範本套到目前的 git repo，已有的檔案不動
   cta feedback [-from 模型] ["一句話"]  記下哪裡繞、哪個限制礙事、缺什麼資訊；不給內容就列出來
 
 check 和 run 用專案根目錄的 cta.yaml，-config 可以指定別的檔案。
+check 會自動排隊：同一個使用者的重工作一次只跑一件。
 檔案是複本，在裡面改的東西不會回到專案。
 model 用個人設定目錄下的 cta/models.yaml，任何目錄都能跑。
 `
@@ -57,6 +60,10 @@ func run(ctx context.Context, args []string) (int, error) {
 		return runInit(rest, os.Stdout)
 	case name == "feedback":
 		return runFeedback(rest, os.Stdout, time.Now())
+	case name == "queue":
+		return runQueue(ctx, rest, os.Stderr)
+	case name == "limit":
+		return runLimit(rest)
 	case name == "report" && len(rest) == 0:
 		return report(ctx, os.Stdout)
 	case name == "check" || name == "run":
@@ -90,7 +97,24 @@ func runInBox(ctx context.Context, name string, args []string) (code int, err er
 			return 2, err
 		}
 	}
-	b, err := box.Open(ctx, cfg, root)
+	cpus, err := loadCPUs()
+	if err != nil {
+		return 2, err
+	}
+	// 試跑通常只跑幾個測試，不排隊。排到才複製檔案，等的時候改的也會檢查到
+	if name == "check" {
+		seat, err := takeSeat(ctx, "cta check", false, os.Stderr)
+		if err != nil {
+			return 2, err
+		}
+		// 比收尾的 defer 早註冊、晚執行：容器收完才讓位
+		defer func() {
+			if e := seat.Release(); e != nil {
+				fmt.Fprintln(os.Stderr, "cta: 位子沒有正常讓出:", e)
+			}
+		}()
+	}
+	b, err := box.Open(ctx, cfg, root, cpus)
 	if err != nil {
 		return 2, err
 	}

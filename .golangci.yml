@@ -30,6 +30,11 @@ linters:
             - pkg: cta/internal/box
               desc: check 只拿到一個執行指令的函式，換掉隔離方式時才不用改它。
 
+        queue-stands-alone:
+          files: ["**/internal/queue/*.go"]
+          deny:
+            - pkg: cta
+              desc: queue 只管位子和行程，容器由 cmd/cta 叫 box 收。
         model-only-knows-quota:
           files: ["**/internal/model/*.go"]
           list-mode: strict

@@ -29,7 +29,7 @@ func open(t *testing.T, cfg *project.Config) *Box {
 		t.Fatalf("%v: %s", err, out)
 	}
 	cfg.Name, cfg.Image = "box-test", "alpine:3.20"
-	b, err := Open(context.Background(), cfg, root)
+	b, err := Open(context.Background(), cfg, root, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestRemoveOrphans(t *testing.T) {
 	running := start("running", alive, owner)
 	other := start("other", deadPID, ownerLabel+"=99999")
 
-	removeOrphans(context.Background())
+	RemoveOrphans(context.Background())
 	if containers(t, orphan) != "" {
 		t.Error("殘留的容器沒清掉")
 	}

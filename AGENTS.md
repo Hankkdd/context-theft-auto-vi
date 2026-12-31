@@ -4,6 +4,7 @@
 
 - `internal/project`：讀設定、複製檔案。最底層。
 - `internal/box`：用 Docker 開隔離環境。
+- `internal/queue`：讓重工作排隊、收掉中斷工作的子程序。不認得 Docker。
 - `internal/check`：同時跑各項檢查、整理結果。不認得 Docker。
 - `internal/record`：用 git tree 雜湊記檢查結果。
 - `internal/github`：用 `gh` 設 commit status。只有 `cmd/cta` 認得它。
