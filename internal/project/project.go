@@ -6,8 +6,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +45,8 @@ type Step struct {
 	Forbid  Regexp        `yaml:"forbid"` // 輸出有符合的行就算失敗，例如被跳過的測試
 	Show    Regexp        `yaml:"show"`   // 失敗時只印符合的行；沒設就印最後幾行
 	Timeout time.Duration `yaml:"timeout"`
+	// Related 是只檢查部分檔案的版本，改過的檔名從 "$@" 拿。沒設的話，-since 不跑這項。
+	Related string `yaml:"related"`
 	// Baseline 是相對於專案根目錄的檔案。設了之後輸出的每一行是一個問題，不在檔案裡的算失敗。
 	Baseline string   `yaml:"baseline"`
 	Accepted []string `yaml:"-"` // Baseline 的內容，由 LoadBaselines 填
@@ -117,6 +117,9 @@ func (c *Config) validate() error {
 		if s.Baseline != "" && !filepath.IsLocal(s.Baseline) {
 			bad("檢查 %q 的 baseline 要是專案裡的相對路徑", s.Name)
 		}
+		if s.Baseline != "" && s.Related != "" {
+			bad("檢查 %q 不能同時有 baseline 和 related：只查部分檔案，會把還在的問題當成修好了", s.Name)
+		}
 	}
 	for _, s := range c.Services {
 		if !safeName.MatchString(s.Name) || s.Image == "" || s.Ready == "" {
@@ -182,95 +185,6 @@ func PushURL(root string) (string, error) {
 		return "", fmt.Errorf("找不到 remote %q，先用 git remote add 設定並 push: %w", name, err)
 	}
 	return strings.TrimSpace(string(out)), nil
-}
-
-// Snapshot 把 git 看得到的檔案（含還沒 commit 的新檔）複製到 dst，
-// 回傳這份複本 commit 之後的 tree 雜湊。
-//
-// 被 gitignore 的不複製：.env 之類的密碼進不了檢查環境，
-// 只在自己電腦上有的檔案也不會讓檢查誤過。
-func Snapshot(root, dst string) (tree string, err error) {
-	out, err := git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
-	if err != nil {
-		return "", err
-	}
-	for _, name := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
-		if name == "" {
-			continue
-		}
-		if err := copyFile(filepath.Join(root, name), filepath.Join(dst, name)); err != nil {
-			return "", fmt.Errorf("複製 %s: %w", name, err)
-		}
-	}
-	return treeOf(root, dst)
-}
-
-// treeOf 借用 root 的 repo 設定（換行轉換、屬性）算 dir 的 tree 雜湊。
-// 索引和新物件都寫在暫存目錄，專案的 repo 不會變。
-func treeOf(root, dir string) (string, error) {
-	out, err := git(root, "rev-parse", "--path-format=absolute", "--git-dir", "--git-path", "objects")
-	if err != nil {
-		return "", err
-	}
-	gitDir, objects, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	tmp, err := os.MkdirTemp("", "cta-tree-")
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = os.RemoveAll(tmp) }() // 暫存檔刪不掉也不影響結果
-	env := []string{
-		"GIT_DIR=" + gitDir,
-		"GIT_WORK_TREE=" + dir,
-		"GIT_INDEX_FILE=" + filepath.Join(tmp, "index"),
-		"GIT_OBJECT_DIRECTORY=" + tmp,
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES=" + objects,
-	}
-	// 先放進 HEAD 的內容：已經帶 CRLF 進版控的檔案，git 不會再轉換行，這裡要一致
-	if _, err := gitEnv(dir, env, "rev-parse", "--verify", "--quiet", "HEAD"); err == nil {
-		if _, err := gitEnv(dir, env, "-c", "core.splitIndex=false", "read-tree", "HEAD"); err != nil {
-			return "", err
-		}
-	}
-	// --force：已經在版控、但符合 gitignore 的檔案也要算進去
-	if _, err := gitEnv(dir, env, "-c", "core.splitIndex=false", "add", "--all", "--force"); err != nil {
-		return "", err
-	}
-	out, err = gitEnv(dir, env, "write-tree")
-	return strings.TrimSpace(string(out)), err
-}
-
-func copyFile(src, dst string) error {
-	info, err := os.Lstat(src)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil // 刪了但還沒 commit
-	}
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	switch {
-	case info.Mode()&fs.ModeSymlink != 0:
-		target, err := os.Readlink(src)
-		if err != nil {
-			return err
-		}
-		return os.Symlink(target, dst)
-	case !info.Mode().IsRegular():
-		return errors.New("不支援子模組或特殊檔案")
-	}
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(out, in)
-	return errors.Join(err, out.Close())
 }
 
 func git(dir string, args ...string) ([]byte, error) {

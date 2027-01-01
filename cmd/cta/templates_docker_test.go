@@ -58,7 +58,7 @@ func TestTemplatesPassAndBlock(t *testing.T) {
 				must("docker", append([]string{"run", "--rm", "-u", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "-e", "HOME=/tmp",
 					"-e", "COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "-v", root + ":/w", "-w", "/w", "node:22.23.3-bookworm"}, c.install...)...)
 			}
-			must(bin, "check")
+			must(bin, "check", "-again") // 範本內容每次都一樣，不能用上次的結果
 			for name, text := range c.bad {
 				path := filepath.Join(root, name)
 				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

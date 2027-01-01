@@ -13,6 +13,31 @@
 
 這擋的是檢查和試跑時的意外，不是惡意程式。agent 直接在主機上執行的指令不受限制。
 
+## 少跑幾次
+
+改到一半不用每次都跑完整檢查：
+
+| 什麼時候 | 指令 |
+|---|---|
+| 改到一半 | `cta check -since HEAD`：只查和還沒 commit 的改動有關的 |
+| 有 commit 了，想查整個分支 | `cta check -since origin/main` |
+| 完整檢查紅了一項 | `cta check 測試`：只跑 `cta.yaml` 裡叫這個名字的，可以給好幾個 |
+| 交付前 | `cta check`：全部都查 |
+
+- 同樣的內容已經全過，`cta check` 直接顯示那次的結果，不排隊也不重跑。上次沒過、或加了 `-again` 就照樣跑。結果會受時間或映像更新影響時用 `-again`。
+- 只跑一部分的結果不記錄，`cta report` 不認。部分檢查一樣要排隊。
+- `-since` 只跑有設 `related` 的項目，改過和新增的檔名從 `"$@"` 拿，刪掉的不在裡面。一定要加引號，檔名才不會被拆開。例如 vitest：
+
+```yaml
+  - name: 測試
+    run: pnpm test
+    related: pnpm exec vitest related --run --passWithNoTests "$@"
+```
+
+vitest 3.0.8 有個問題：專案根目錄有資料夾和套件同名（例如 `eslint/`），測試又引用那個套件，`related` 會報 `EISDIR`。把資料夾改名就好。
+
+`related` 只看得到程式之間的引用，讀檔案或看時間的測試可能漏掉，所以不能代替交付前那次。有 `baseline` 的項目不能設 `related`。為什麼這樣做，見[決定紀錄](decisions/less-rechecking.md)。
+
 ## 排隊和核心上限
 
 同一個使用者的重工作排同一個隊伍，不分專案，先到先跑：
@@ -55,6 +80,7 @@ services:
 
 - `forbid`：指令成功，但輸出有符合的行也算失敗。用來抓被安靜跳過的測試。
 - `baseline`：給會列出問題的指令用，值是相對於專案根目錄的檔案。規則在下面。
+- `related`：給 `cta check -since` 用的指令，見[少跑幾次](#少跑幾次)。
 - `show`：失敗時只印符合的行，完整輸出另存成檔案。
 - `timeout`：一項檢查的時間上限，預設 10 分鐘。
 - `/tmp`：在記憶體裡，每項檢查各自一份，上限 8 GB。
@@ -89,7 +115,7 @@ services:
 順序是 `cta check` → commit → push → `cta report`。`report` 在 HEAD 上設名為 `cta check` 的 commit status，PR 上看得到。需要 [GitHub CLI](https://cli.github.com)（先 `gh auth login`）。
 
 - 結果用內容認（git tree 雜湊，從實際檢查的複本算）。檢查後又改過、或只 commit 一部分，就當沒檢查過。
-- 紀錄放在 `~/.cache/cta/.results`，只有摘要，留最新 500 筆。`cta run`、用 `-config` 指定設定檔、被中斷或跑不起來的那次不記。
+- 紀錄放在 `~/.cache/cta/.results`，只有摘要，留最新 500 筆。`cta run`、只跑一部分、用 `-config` 指定設定檔、被中斷或跑不起來的那次不記。
 - 結束碼：0 貼了 success，1 貼了 failure，2 沒貼成（會說原因）。
 - 只支援 github.com，remote 網址要直接寫 `github.com`（不認 SSH 主機別名）。
 - 這個狀態是跑檢查的機器自己回報的，不能當成防作弊的把關。

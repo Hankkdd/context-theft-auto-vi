@@ -91,7 +91,7 @@
 
 | 指令 | 做什麼 |
 |---|---|
-| `cta check` | 在隔離環境同時跑專案設定的檢查。人和 agent 跑同一個 |
+| `cta check` | 在隔離環境同時跑專案設定的檢查。人和 agent 跑同一個。內容沒變且全過就不重跑，改到一半可以只查一部分 |
 | `cta run` | 在同樣的環境試跑一個指令 |
 | `cta queue`、`cta limit` | 主機上的重工作和 `check` 排同一個隊伍；只限制核心、不排隊 |
 | `cta report` | 把 HEAD 那份內容的檢查結果設成 GitHub commit status |

@@ -41,6 +41,7 @@ func TestLoadRejects(t *testing.T) {
 		"第 3 行":        ok + "steps: [{name: 甲, run: a, forbid: '('}]",
 		"只能用小寫":        "name: ../x\nimage: alpine\nsteps: [{name: 甲, run: a}]",
 		"warn":         ok + "steps: [{name: 甲, run: a, warn: x}]",
+		"不能同時有":        ok + "steps: [{name: 甲, run: a, baseline: x, related: b}]",
 		"相對路徑":         ok + "steps: [{name: 甲, run: a, baseline: ../x}]",
 		"ready":        ok + "services: [{name: db, image: x}]\nsteps: [{name: 甲, run: a}]",
 	} {
