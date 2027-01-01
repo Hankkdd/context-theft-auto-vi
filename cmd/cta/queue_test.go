@@ -222,7 +222,7 @@ func TestInterruptedWhileWaiting(t *testing.T) {
 func TestCheckInsideASeat(t *testing.T) {
 	f := newFixture(t)
 	f.spawn(f.root, "queue", "--", "cta", "check").code(0)
-	if out := f.spawn(f.root, "queue", "-share", "--", "cta", "check").code(2); !strings.Contains(out, "拿掉 -share") {
+	if out := f.spawn(f.root, "queue", "-share", "--", "cta", "check", "-again").code(2); !strings.Contains(out, "拿掉 -share") {
 		t.Errorf("並行的位子裡跑了獨佔的工作：%s", out)
 	}
 	// 外層結束後才跑的，要自己排

@@ -18,6 +18,7 @@ steps:
     show: 'error TS\d+'
   - name: 測試
     run: corepack pnpm test
+    related: corepack pnpm exec vitest related --run --passWithNoTests "$@"
     # 所有測試都該跑到。
     forbid: '^\s*↓|^\s*(Test Files|Tests)\s.*\b(skipped|todo)\b'
     show: '^\s*(FAIL|×)\s|Error:|^\s*❯ \S+:\d+:\d+|^\s*(Test Files|Tests)\s'

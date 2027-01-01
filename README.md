@@ -60,7 +60,9 @@ steps:
 
 | 指令 | 做什麼 |
 |---|---|
-| `cta check` | 跑專案的全部檢查 |
+| `cta check` | 跑專案的全部檢查；內容沒變而且上次全過就不重跑 |
+| `cta check -since HEAD` | 改到一半用，只查和還沒 commit 的改動有關的 |
+| `cta check <項目...>` | 只跑這幾項，例如上次沒過的 |
 | `cta run -- <指令...>` | 在同樣的隔離環境裡試跑一個指令 |
 | `cta queue -- <指令...>` | 排隊，輪到才在主機上跑這個指令 |
 | `cta limit -- <指令...>` | 不排隊，只限制能用的核心 |
@@ -73,7 +75,7 @@ steps:
 
 ## 更多說明
 
-- [用法細節](docs/usage.md)：`cta.yaml` 的欄位、排隊和核心上限、資料庫等服務、既有問題怎麼記、模型設定
+- [用法細節](docs/usage.md)：`cta.yaml` 的欄位、怎麼少跑幾次、排隊和核心上限、資料庫等服務、既有問題怎麼記、模型設定
 - [設計和理由](docs/spec.md)、[決定紀錄](docs/decisions)
 - [研究框架](docs/research.md)和[考題結果](docs/exams.md)：哪些架構做法真的幫到 agent，包含沒效的
 - [沙箱規格](docs/sandbox-spec.md)：還沒做
