@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -230,4 +231,42 @@ func TestCheckInsideASeat(t *testing.T) {
 	_, job, _ := strings.Cut(f.lines("job")[0], "=")
 	t.Setenv("CTA_JOB", job)
 	f.spawn(f.root, "queue", "--", "sh", "-c", "exit 7").code(7)
+}
+
+func TestQueueStatusOnlyLooks(t *testing.T) {
+	f := newFixture(t)
+	expect := func(want ...string) {
+		t.Helper()
+		out := f.spawn(f.root, "queue", "status").code(0)
+		if got := strings.Split(strings.TrimSpace(out), "\n"); !slices.EqualFunc(got, want, strings.HasSuffix) {
+			t.Errorf("列出 %q，要 %q", got, want)
+		}
+	}
+	none := "沒有工作在跑，也沒有人在等"
+	expect(none)
+	first := f.spawn(f.root, "queue", "--", "sh", "-c", "echo x > started; while [ ! -e go ]; do sleep 0.05; done")
+	until(t, "第一件開始", func() bool { return len(f.lines("started")) == 1 })
+	second := f.spawn(f.root, "queue", "--", "true")
+	until(t, "第二件排進來", func() bool { return tickets(t) == 2 })
+	expect("…），已跑 幾秒", "（true），還在等")
+	f.write("go", "")
+	first.code(0)
+	second.code(0)
+	expect(none)
+
+	// 當掉的不算在跑，票留給下一件收
+	dead := f.spawn(f.root, "queue", "--", "sleep", "30")
+	until(t, "第三件排進來", func() bool { return tickets(t) == 1 })
+	if err := dead.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	dead.code(-1)
+	expect(none)
+	if n := tickets(t); n != 1 {
+		t.Errorf("status 動了隊伍，剩 %d 張票", n)
+	}
+	f.script("status", "echo 有跑到")
+	if out := f.spawn(f.root, "queue", "--", "status").code(0); !strings.Contains(out, "有跑到") {
+		t.Errorf("-- 後面的 status 該當成指令：%s", out)
+	}
 }

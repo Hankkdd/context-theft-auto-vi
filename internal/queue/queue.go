@@ -14,7 +14,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -244,23 +243,4 @@ func fits(job Job, ahead []ticket) bool {
 		}
 	}
 	return true
-}
-
-func describe(ahead []ticket, now time.Time) string {
-	items := make([]string, len(ahead))
-	for i, t := range ahead {
-		state := "還在等"
-		if !t.Started.IsZero() {
-			state = "已跑 " + minutes(now.Sub(t.Started))
-		}
-		items[i] = t.Name + "，" + state
-	}
-	return fmt.Sprintf("前面 %d 件：%s", len(ahead), strings.Join(items, "；"))
-}
-
-func minutes(d time.Duration) string {
-	if d < time.Minute {
-		return "幾秒"
-	}
-	return fmt.Sprintf("%d 分鐘", int(d.Minutes()))
 }

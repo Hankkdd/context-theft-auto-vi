@@ -28,6 +28,7 @@ const usage = `用法：
   cta check -since <commit> [項目...]  只查和那之後的改動有關的，還沒 commit 的用 -since HEAD
   cta run -- <指令...>  在同樣的隔離環境裡試跑一個指令
   cta queue [-share] -- <指令...>  和 check 排同一個隊伍，輪到才在主機上跑；-share 可以兩件一起跑
+  cta queue status      列出現在誰在跑、誰在等
   cta limit -- <指令...>  不排隊，直接在主機上跑，只限制能用的核心
   cta report            把 HEAD 的檢查結果貼到 GitHub 的 commit 上
   cta model [-config 檔案] [工作類型]  選派工帳號、模型和強度，或列出本機額度
@@ -63,6 +64,8 @@ func run(ctx context.Context, args []string) (int, error) {
 		return runInit(rest, os.Stdout)
 	case name == "feedback":
 		return runFeedback(rest, os.Stdout, time.Now())
+	case name == "queue" && len(rest) == 1 && rest[0] == "status":
+		return showQueue(ctx, os.Stdout)
 	case name == "queue":
 		return runQueue(ctx, rest, os.Stderr)
 	case name == "limit":

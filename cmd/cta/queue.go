@@ -120,6 +120,21 @@ func runQueue(ctx context.Context, args []string, w io.Writer) (code int, err er
 	return exitCode(err)
 }
 
+// showQueue 列出隊伍，自己不排進去。
+func showQueue(ctx context.Context, w io.Writer) (int, error) {
+	lines, err := queue.List(ctx)
+	if err != nil {
+		return 2, err
+	}
+	if len(lines) == 0 {
+		fmt.Fprintln(w, "沒有工作在跑，也沒有人在等")
+	}
+	for i, line := range lines {
+		fmt.Fprintf(w, "%d. %s\n", i+1, line)
+	}
+	return 0, nil
+}
+
 func parseCommand(name string, args []string) (argv []string, shared bool, err error) {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
