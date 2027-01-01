@@ -79,6 +79,7 @@ steps:
 - [用法細節](docs/usage.md)：`cta.yaml` 的欄位、怎麼少跑幾次、排隊和核心上限、資料庫等服務、既有問題怎麼記、模型設定
 - [設計和理由](docs/spec.md)、[決定紀錄](docs/decisions)
 - [研究框架](docs/research.md)和[考題結果](docs/exams.md)：哪些架構做法真的幫到 agent，包含沒效的
+- [Discord 訊息格式](docs/discord.md)：通知和 bot 共用的排版、顏色、連結寫法
 - [沙箱規格](docs/sandbox-spec.md)：還沒做
 
 ## 授權
