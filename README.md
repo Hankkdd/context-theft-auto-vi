@@ -65,6 +65,7 @@ steps:
 | `cta check <項目...>` | 只跑這幾項，例如上次沒過的 |
 | `cta run -- <指令...>` | 在同樣的隔離環境裡試跑一個指令 |
 | `cta queue -- <指令...>` | 排隊，輪到才在主機上跑這個指令 |
+| `cta queue status` | 列出現在誰在跑、誰在等 |
 | `cta limit -- <指令...>` | 不排隊，只限制能用的核心 |
 | `cta init <範本>` | 把範本套到目前的專案；不給名稱會列出有哪些 |
 | `cta report` | 把檢查結果貼到 GitHub 的 commit 上，需要 [GitHub CLI](https://cli.github.com) |
